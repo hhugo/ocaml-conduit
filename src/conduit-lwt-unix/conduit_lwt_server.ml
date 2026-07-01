@@ -21,7 +21,12 @@ let with_socket sockaddr f =
 
 let listen ?(backlog = 128) sa =
   with_socket sa (fun fd ->
-      Lwt_unix.(setsockopt fd SO_REUSEADDR true);
+      (* SO_REUSEADDR only makes sense for IP sockets, and Windows rejects it for
+         AF_UNIX -- setting it there makes the following bind fail with
+         EOPNOTSUPP. Only set it for INET sockets. *)
+      (match sa with
+      | Unix.ADDR_INET _ -> Lwt_unix.(setsockopt fd SO_REUSEADDR true)
+      | Unix.ADDR_UNIX _ -> ());
       Lwt_unix.bind fd sa >|= fun () ->
       Lwt_unix.listen fd backlog;
       Lwt_unix.set_close_on_exec fd;
